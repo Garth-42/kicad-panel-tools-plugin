@@ -136,16 +136,16 @@ def test_store_roundtrip_merge_and_corrupt():
 
 
 def test_plugin_writes_and_reuses_store():
-    import tests.mock_pcbnew as mock
+    import tests.mock_board as mock
     from kicad_plugin.core import generate_harness_docs
     with tempfile.TemporaryDirectory() as td:
         board = mock.sample_board()
-        r1 = generate_harness_docs(board, pcbnew_module=mock, out_dir=td,
+        r1 = generate_harness_docs(board, out_dir=td,
                                    stem="p", emit_wireviz=False)
         store_path = os.path.join(td, WIRE_NUMBERS_NAME)
         assert store_path in r1.outputs and os.path.exists(store_path)
         csv1 = open(os.path.join(td, "p_wirelist.csv")).read()
-        r2 = generate_harness_docs(board, pcbnew_module=mock, out_dir=td,
+        r2 = generate_harness_docs(board, out_dir=td,
                                    stem="p", emit_wireviz=False)
         assert open(os.path.join(td, "p_wirelist.csv")).read() == csv1
         assert not [w for w in r2.warnings if "store" in w]

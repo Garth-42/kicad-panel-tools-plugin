@@ -8,7 +8,7 @@ Refinements over the v1 sketch:
   * `colors` and `wirelabels` are emitted only when they cover every wire in the
     cable (WireViz requires their length to equal wirecount);
   * cable `length` + `length_unit: mm` are set when the routed lengths agree,
-    surfacing the pcbnew-measured cut length in the diagram;
+    surfacing the board-measured cut length in the diagram;
   * connector manufacturer/MPN fields feed WireViz's auto-BOM when available;
   * one connection set per wire -- robust when a cable's wires fan out to
     different connectors (WireViz connects index-wise within a set).

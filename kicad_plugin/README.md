@@ -1,51 +1,25 @@
-# Harness docs — KiCad pcbnew Action Plugin
+# KiCad 11 plugin
 
-Adds **Tools → External Plugins → Generate harness docs** to the PCB editor.
-It reads the open board, extracts connectivity and **routed track lengths**, and
-writes `<board>_wirelist.csv` (and `<board>_harness.yaml` for WireViz) next to
-the board file.
+Two PCB editor toolbar buttons, **Generate harness docs** and **Generate wire
+numbers**, and the **Panel device** footprint wizard. User guide:
+[installation](../docs/installation.md), [exporting](../docs/exporting.md),
+[drawing the panel](../docs/panel-layout.md).
 
-## Install (cross-platform, no symlinks needed)
+KiCad finds the plugin through [`plugin.json`](../plugin.json) in the repo root,
+installs [`requirements.txt`](../requirements.txt) into a private Python
+environment, and starts one of these scripts per click. They talk to KiCad over
+its IPC API.
 
-1. In pcbnew: **Tools → External Plugins → Open Plugin Directory**. That opens the
-   exact folder KiCad scans (paths differ per OS/version; let KiCad tell you).
-2. Copy **both** folders — `kicad_plugin/` and `harness/` — from this repo into
-   that directory, side by side. (The plugin imports `harness` as a sibling.)
-3. Back in pcbnew: **Tools → External Plugins → Refresh**. The command appears.
+| File | Role |
+|---|---|
+| `run_harness_docs.py`, `run_wire_numbers.py` | what each button starts |
+| `actions.py` | connects to KiCad, runs the action, shows errors |
+| `wire_numbers_dialog.py`, `review_dialog.py` | dialogs (wxPython) |
+| `core.py` | the work itself; no GUI, tested with a mock board |
+| `panel_device_wizard.py` | footprint wizard, started by KiCad directly |
+| `__main__.py` | the docs action without the KiCad window |
 
-Dev alternative: keep the repo wherever you like and symlink just `kicad_plugin`
-into the plugin directory — the plugin resolves the repo root via realpath, so
-`harness` is still importable.
+Without the window, from the repo root:
 
-Prefer the packaged install: **Plugin and Content Manager → Install from
-File…** with `harness_docs_pcm.zip` (`python3 scripts/build_pcm.py`, or the
-CI artifact).
-
-No third-party packages are needed: a pure-Python YAML reader is bundled
-(`harness/_vendor`), so the spec file and WireViz output work in KiCad's bare
-Python. An installed PyYAML is used automatically when present.
-
-This folder also ships the **Panel device** footprint wizard
-(`panel_device_wizard.py`) — Footprint Editor → New Footprint Using Wizard —
-for generating 2D panel-device footprints (body + named terminal rows).
-
-## Workflow
-
-1. **Schematic:** draw it, and assign each wire's net a **net class named for its
-   wire type** (e.g. `14AWG_BN`). Assign footprints (connectors are natural).
-   **Update PCB from Schematic** (F8).
-2. **PCB:** place footprints and **route tracks between the connected pads at real
-   scale** — the routed length becomes the wire cut length.
-3. *(optional)* Drop a `harness_specs.yaml` next to the board mapping net classes
-   to gauge/color/cable (see `examples/classes.specs.yaml`).
-4. **Tools → External Plugins → Generate harness docs.** A dialog reports the wire
-   count and output paths. Use **Open Review CSV** to edit generated wire
-   numbers/notes in a spreadsheet, save it, then run the plugin again to apply
-   those edits.
-
-## Headless test (KiCad's Python)
-
-    <kicad-python> -m kicad_plugin path/to/board.kicad_pcb
-
-Run from the repo root so `kicad_plugin` and `harness` are both importable.
-`<kicad-python>` is the interpreter that can `import pcbnew` (bundled with KiCad).
+    pip install -r requirements.txt
+    python -m kicad_plugin path/to/board.kicad_pcb

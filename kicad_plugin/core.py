@@ -1,11 +1,12 @@
-"""Core of the harness-docs plugin, kept free of any KiCad-GUI dependency so it
-can be unit-tested with a mock board. The ActionPlugin (__init__.py) and the
-standalone runner (__main__.py) are thin wrappers around generate_harness_docs()."""
+"""Core of the harness-docs plugin, kept free of any GUI dependency so it can be
+unit-tested with a mock board. `board` is a kipy Board throughout. The toolbar
+actions (actions.py) and the headless runner (__main__.py) are thin wrappers."""
 from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
 from harness.ingest import KicadBoardSource
+from harness.ingest.kicad_ipc import board_path
 from harness.specs import SpecStore
 from harness.engine import build_harness
 from harness.numbering import SCHEMES
@@ -30,17 +31,16 @@ class Result:
 def _board_stem_and_dir(board, out_dir, stem):
     """Derive output directory + filename stem from the board file if not given."""
     if out_dir is None or stem is None:
-        fname = ""
-        get = getattr(board, "GetFileName", None)
-        if callable(get):
-            fname = get() or ""
-        if fname:
-            out_dir = out_dir or os.path.dirname(fname)
-            stem = stem or os.path.splitext(os.path.basename(fname))[0]
-    return (out_dir or os.getcwd()), (stem or "harness")
+        path = board_path(board)
+        if not path:
+            raise ValueError("Save the board first: the documents are written "
+                             "next to the board file.")
+        out_dir = out_dir or os.path.dirname(path)
+        stem = stem or os.path.splitext(os.path.basename(path))[0]
+    return out_dir, stem
 
 
-def _build_numbered_harness(board, pcbnew_module, specs_path, out_dir, stem, res,
+def _build_numbered_harness(board, specs_path, out_dir, stem, res,
                             reclaim_net_name_numbers=False, scheme=None,
                             renumber=False, overrides=None, dry_run=False):
     """`scheme` overrides the spec file's `numbering:` for this run only;
@@ -54,8 +54,9 @@ def _build_numbered_harness(board, pcbnew_module, specs_path, out_dir, stem, res
     given, the disk review table's wire_no column is ignored entirely (the
     store carries those numbers; the table in front of the user is the truth).
     `dry_run` computes without writing the store."""
-    source = KicadBoardSource.from_board(board, pcbnew_module)
+    source = KicadBoardSource(board)
     conn = source.load()
+    res.warnings.extend(source.warnings)
 
     specs = SpecStore()
     if specs_path is None:
@@ -151,88 +152,72 @@ def _wire_number_net_names(harness) -> tuple[dict[str, str], list[str]]:
     return names, warnings
 
 
-def _mapping_lookup(mapping, key):
-    """Return mapping[key] across Python dicts and KiCad SWIG map wrappers."""
-    if mapping is None:
-        return None
-    get = getattr(mapping, "get", None)
-    if callable(get):
-        try:
-            return get(key)
-        except Exception:
-            pass
-    try:
-        return mapping[key]
-    except Exception:
-        return None
-
-
-def _rename_net_object(obj, new_name) -> bool:
-    """Rename a NETINFO-like object via its net-name setter.
-
-    Only net-specific setter names may be tried here. In real pcbnew,
-    PAD.SetName() is a legacy alias for SetNumber() — the PAD NUMBER — so a
-    generic SetName fallback rewrites pad numbers instead of net names, and
-    KiCad then silently DROPS a pad on save when its new number collides with
-    a sibling pad's (e.g. "002" vs "2"). Never widen this list with SetName.
-    """
-    for method in ("SetNetname", "SetNetName"):
-        fn = getattr(obj, method, None)
-        if callable(fn):
-            try:
-                fn(new_name)
-                return True
-            except Exception:
-                continue
-    return False
+def _safe_renames(renames: dict[str, str], used: set[str]) -> tuple[dict, list[str]]:
+    """Drop renames that would give two nets the same name: KiCad identifies a
+    net by its name, so that would silently join two separate wires."""
+    renames = {old: new for old, new in renames.items() if old != new}
+    warnings: list[str] = []
+    while True:
+        final = {name: renames.get(name, name) for name in used}
+        counts: dict[str, int] = {}
+        for name in final.values():
+            counts[name] = counts.get(name, 0) + 1
+        clashing = [old for old in sorted(renames) if counts.get(renames[old], 0) > 1]
+        if not clashing:
+            return renames, warnings
+        # a net that keeps its old name can clash in turn, hence the loop
+        for old in clashing:
+            warnings.append(f"net {old!r} not renamed: another net is also "
+                            f"named {renames.pop(old)!r}")
 
 
 def _apply_board_net_names(board, renames: dict[str, str]) -> tuple[int, list[str]]:
-    changed = 0
-    warnings: list[str] = []
-    for old_name, new_name in renames.items():
-        if old_name == new_name:
-            continue
-        touched = False
-        nets_by_name = getattr(board, "GetNetsByName", None)
-        if callable(nets_by_name):
-            try:
-                netinfo = _mapping_lookup(nets_by_name(), old_name)
-                if netinfo is not None and _rename_net_object(netinfo, new_name):
-                    touched = True
-            except Exception:
-                pass
-        # Pads and tracks derive their net name from the shared NETINFO object,
-        # so renaming that one object is both sufficient and the only safe move
-        # — the items themselves must never be "renamed" (see _rename_net_object).
-        for fp in (getattr(board, "GetFootprints", lambda: [])() or []):
-            pads = getattr(fp, "Pads", None) or getattr(fp, "GetPads", None)
-            for pad in (pads() if callable(pads) else []):
-                get_name = getattr(pad, "GetNetname", None)
-                if callable(get_name) and get_name() == old_name:
-                    net = getattr(pad, "GetNet", lambda: None)()
-                    touched = _rename_net_object(net, new_name) or touched
-        for trk in (getattr(board, "GetTracks", lambda: [])() or []):
-            get_name = getattr(trk, "GetNetname", None)
-            if callable(get_name) and get_name() == old_name:
-                net = getattr(trk, "GetNet", lambda: None)()
-                touched = _rename_net_object(net, new_name) or touched
-        if touched:
-            changed += 1
-        else:
-            warnings.append(f"net {old_name!r} could not be renamed to {new_name!r}")
-    for method in ("BuildListOfNets", "SynchronizeNetsAndNetClasses"):
-        fn = getattr(board, method, None)
-        if callable(fn):
-            try:
-                fn()
-            except Exception:
-                pass
-    return changed, warnings
+    """Rename nets by reassigning every item on them, as one undo step.
+
+    The API has no "rename net" call. A net exists by name: assigning an item to
+    a name KiCad doesn't know creates it, and the emptied old net is dropped on
+    save. Only `item.net` may be touched, never a pad's `number`.
+    """
+    footprints = list(board.get_footprints())
+    others = [*board.get_tracks(), *board.get_vias(), *board.get_zones(),
+              *board.get_shapes()]
+    pads = [pad for fp in footprints for pad in fp.definition.pads]
+
+    def net_name(item) -> str:
+        net = getattr(item, "net", None)     # None on e.g. rule areas
+        return net.name if net is not None else ""
+
+    renames, warnings = _safe_renames(
+        renames, {net_name(i) for i in pads + others} - {""})
+    renamed: set[str] = set()
+
+    def rename(item) -> bool:
+        old = net_name(item)
+        if old not in renames:
+            return False
+        net = item.net          # a copy; assigning it back is what takes effect
+        net.name = renames[old]
+        item.net = net
+        renamed.add(old)
+        return True
+
+    # pads are saved through their footprint; the list forces every pad through
+    changed = [fp for fp in footprints
+               if any([rename(pad) for pad in fp.definition.pads])]
+    changed += [item for item in others if rename(item)]
+    if changed:
+        commit = board.begin_commit()
+        try:
+            board.update_items(changed)
+        except Exception:
+            board.drop_commit(commit)
+            raise
+        board.push_commit(commit, "Apply wire numbers to net names")
+    return len(renamed), warnings
 
 
-def preview_wire_numbers(board, *, pcbnew_module=None, specs_path=None,
-                         out_dir=None, stem=None, scheme=None, renumber=False,
+def preview_wire_numbers(board, *, specs_path=None, out_dir=None,
+                         stem=None, scheme=None, renumber=False,
                          overrides=None) -> tuple[Result, list, list]:
     """Compute the wire table without writing any file or touching the board.
 
@@ -242,20 +227,20 @@ def preview_wire_numbers(board, *, pcbnew_module=None, specs_path=None,
     res = Result()
     out_dir, stem = _board_stem_and_dir(board, out_dir, stem)
     _source, _conn, harness, review_rows = _build_numbered_harness(
-        board, pcbnew_module, specs_path, out_dir, stem, res,
+        board, specs_path, out_dir, stem, res,
         reclaim_net_name_numbers=True, scheme=scheme, renumber=renumber,
         overrides=overrides, dry_run=True)
     columns, rows = build_review_rows(harness, review_rows)
     return res, columns, rows
 
 
-def apply_wire_names_to_board(board, *, pcbnew_module=None, specs_path=None,
+def apply_wire_names_to_board(board, *, specs_path=None,
                               out_dir=None, stem=None, scheme=None,
                               renumber=False, overrides=None) -> Result:
     res = Result()
     out_dir, stem = _board_stem_and_dir(board, out_dir, stem)
     _source, _conn, harness, review_rows = _build_numbered_harness(
-        board, pcbnew_module, specs_path, out_dir, stem, res,
+        board, specs_path, out_dir, stem, res,
         reclaim_net_name_numbers=True, scheme=scheme, renumber=renumber,
         overrides=overrides)
     write_review(harness, res.review_path, review_rows)
@@ -265,17 +250,11 @@ def apply_wire_names_to_board(board, *, pcbnew_module=None, specs_path=None,
     res.warnings.extend(rename_warnings)
     changed, apply_warnings = _apply_board_net_names(board, renames)
     res.warnings.extend(apply_warnings)
-    if pcbnew_module is not None:
-        refresh = getattr(pcbnew_module, "Refresh", None)
-        if callable(refresh):
-            try:
-                refresh()
-            except Exception:
-                pass
     res.outputs.append(f"{changed} board net name(s) updated")
     return res
 
-def generate_harness_docs(board, *, pcbnew_module=None, specs_path=None,
+
+def generate_harness_docs(board, *, specs_path=None,
                           out_dir=None, stem=None, emit_wireviz=True,
                           render_wireviz=True, scheme=None,
                           renumber=False) -> Result:
@@ -283,7 +262,7 @@ def generate_harness_docs(board, *, pcbnew_module=None, specs_path=None,
     out_dir, stem = _board_stem_and_dir(board, out_dir, stem)
 
     source, conn, harness, review_rows = _build_numbered_harness(
-        board, pcbnew_module, specs_path, out_dir, stem, res,
+        board, specs_path, out_dir, stem, res,
         scheme=scheme, renumber=renumber)
 
     # 4) outputs, written next to the board

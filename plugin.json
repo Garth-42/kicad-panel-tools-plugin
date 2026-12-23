@@ -1,0 +1,38 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "com.github.garth-42.kicad-panel-tools-plugin",
+  "name": "Panel tools",
+  "description": "Wire lists, wire numbers and wiring diagrams for control panels, generated from the open board.",
+  "runtime": {
+    "type": "python",
+    "min_version": "3.10"
+  },
+  "actions": [
+    {
+      "identifier": "harness-docs",
+      "name": "Generate harness docs",
+      "description": "Export a wire list, WireViz harness diagram and panel wiring diagram from the open board",
+      "show-button": true,
+      "scopes": ["pcb"],
+      "entrypoint": "kicad_plugin/run_harness_docs.py",
+      "icons-light": ["kicad_plugin/icons/harness_docs_24.png", "kicad_plugin/icons/harness_docs_48.png"]
+    },
+    {
+      "identifier": "wire-numbers",
+      "name": "Generate wire numbers",
+      "description": "Preview and tune wire numbers, then apply them to board net names",
+      "show-button": true,
+      "scopes": ["pcb"],
+      "entrypoint": "kicad_plugin/run_wire_numbers.py",
+      "icons-light": ["kicad_plugin/icons/wire_numbers_24.png", "kicad_plugin/icons/wire_numbers_48.png"]
+    },
+    {
+      "identifier": "panel-device-wizard",
+      "name": "Panel device",
+      "description": "Footprint wizard for rectangular panel devices with named terminal rows",
+      "show-button": false,
+      "scopes": ["footprint_wizard"],
+      "entrypoint": "kicad_plugin/panel_device_wizard.py"
+    }
+  ]
+}

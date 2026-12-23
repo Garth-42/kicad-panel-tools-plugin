@@ -16,7 +16,7 @@ from kicad_plugin.core import (apply_wire_names_to_board,  # noqa: E402
 from kicad_plugin.wire_numbers_dialog import (collect_overrides,  # noqa: E402
                                               commit_overrides, merge_overrides)
 from harness.review import EDITABLE_COLUMNS  # noqa: E402
-from tests import mock_pcbnew as mock  # noqa: E402
+from tests import mock_board as mock  # noqa: E402
 
 W1_U = "-M1:U<->X1:1"
 
@@ -24,7 +24,7 @@ W1_U = "-M1:U<->X1:1"
 def test_preview_is_a_pure_dry_run():
     with tempfile.TemporaryDirectory() as td:
         res, columns, rows = preview_wire_numbers(
-            mock.sample_board(), pcbnew_module=mock, out_dir=td, stem="p")
+            mock.sample_board(), out_dir=td, stem="p")
         assert res.wire_count == 3 and res.scheme == "global"
         assert {r["key"] for r in rows} == {W1_U, "-M1:V<->X1:2", "-KM1:A1<->X1:3"}
         assert all(r["wire_no"] for r in rows)
@@ -34,7 +34,7 @@ def test_preview_is_a_pure_dry_run():
 def test_overrides_pin_numbers_through_generate_rounds():
     with tempfile.TemporaryDirectory() as td:
         board = mock.sample_board()
-        _res, _cols, rows = preview_wire_numbers(board, pcbnew_module=mock,
+        _res, _cols, rows = preview_wire_numbers(board,
                                                  out_dir=td, stem="p")
         # the user types a number into one cell of the displayed table
         edited = [dict(r, wire_no="MOTOR-7") if r["key"] == W1_U else dict(r)
@@ -46,7 +46,7 @@ def test_overrides_pin_numbers_through_generate_rounds():
         # Generate with a different scheme: the pinned cell survives, the rest
         # renumber; still nothing on disk
         res2, _cols, rows2 = preview_wire_numbers(
-            board, pcbnew_module=mock, out_dir=td, stem="p",
+            board, out_dir=td, stem="p",
             scheme="srcdst", renumber=True, overrides=overrides)
         by_key = {r["key"]: r["wire_no"] for r in rows2}
         assert by_key[W1_U] == "MOTOR-7"
@@ -57,7 +57,7 @@ def test_overrides_pin_numbers_through_generate_rounds():
 def test_commit_applies_exactly_the_approved_table():
     with tempfile.TemporaryDirectory() as td:
         board = mock.sample_board()
-        _res, _cols, rows = preview_wire_numbers(board, pcbnew_module=mock,
+        _res, _cols, rows = preview_wire_numbers(board,
                                                  out_dir=td, stem="p")
         session = {W1_U: {"wire_no": "MOTOR-7", "notes": "field check"}}
         final = [dict(r, **session.get(r["key"], {})) for r in rows]
@@ -66,10 +66,9 @@ def test_commit_applies_exactly_the_approved_table():
         assert all("wire_no" in v for v in overrides.values())
         assert overrides[W1_U]["notes"] == "field check"
 
-        res = apply_wire_names_to_board(board, pcbnew_module=mock, out_dir=td,
+        res = apply_wire_names_to_board(board, out_dir=td,
                                         stem="p", overrides=overrides)
-        pad_nets = {pad.GetNetname() for fp in board.GetFootprints()
-                    for pad in fp.Pads()}
+        pad_nets = set(mock.pad_nets(board))
         assert "/MOTOR-7" in pad_nets
         assert res.wire_count == 3
         # the note landed in the written review table

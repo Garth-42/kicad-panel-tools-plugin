@@ -1,12 +1,12 @@
 import sys, os, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import tests.mock_pcbnew as mock
+import tests.mock_board as mock
 from harness.ingest import KicadBoardSource
 from harness.specs import SpecStore
 from harness.engine import build_harness
 from harness.emit import write_csv
 
-conn = KicadBoardSource.from_board(mock.sample_board(), pcbnew_module=mock).load()
+conn = KicadBoardSource(mock.sample_board()).load()
 
 # adapter picked up net-class color + width for the CTRL_A1 net
 ctrl = next(n for n in conn.nets if n.name == "/CTRL_A1")

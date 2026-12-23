@@ -85,7 +85,7 @@ class FootprintGeometry:
 @dataclass
 class BoardGeometry:
     """Geometry needed to draw a wiring diagram. Plain data, mm units —
-    which physical view produced it (pcbnew today) is the adapter's business."""
+    which physical view produced it (the KiCad board today) is the adapter's business."""
     footprints: dict = field(default_factory=dict)  # ref -> FootprintGeometry
     tracks: list = field(default_factory=list)  # (net, (x1,y1), (x2,y2), w_mm)
     edges: list = field(default_factory=list)   # board outline polylines

@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from kicad_plugin.core import generate_harness_docs  # noqa: E402
-from tests import mock_pcbnew as mock  # noqa: E402
+from tests import mock_board as mock  # noqa: E402
 
 
 def _store_numbers(td):
@@ -40,14 +40,14 @@ def _write_review(td, rows, stem="p"):
 
 def test_scheme_override_is_per_run_and_never_renumbers_by_itself():
     with tempfile.TemporaryDirectory() as td:
-        res1 = generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        res1 = generate_harness_docs(mock.sample_board(),
                                      out_dir=td, stem="p", emit_wireviz=False)
         assert res1.scheme == "global"
         first = _store_numbers(td)
         assert sorted(first.values()) == ["1", "2", "3"]
 
         # picking a scheme without renumbering: persisted numbers win untouched
-        res2 = generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        res2 = generate_harness_docs(mock.sample_board(),
                                      out_dir=td, stem="p", emit_wireviz=False,
                                      scheme="srcdst")
         assert res2.scheme == "srcdst"
@@ -55,7 +55,7 @@ def test_scheme_override_is_per_run_and_never_renumbers_by_itself():
         assert any("for this run only" in w for w in res2.warnings), res2.warnings
 
         # unknown scheme names fall back to the spec's choice, with a warning
-        res3 = generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        res3 = generate_harness_docs(mock.sample_board(),
                                      out_dir=td, stem="p", emit_wireviz=False,
                                      scheme="bogus")
         assert res3.scheme == "global"
@@ -64,7 +64,7 @@ def test_scheme_override_is_per_run_and_never_renumbers_by_itself():
 
 def test_renumber_reassigns_and_keeps_other_review_edits():
     with tempfile.TemporaryDirectory() as td:
-        generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        generate_harness_docs(mock.sample_board(),
                               out_dir=td, stem="p", emit_wireviz=False)
         first = _store_numbers(td)
 
@@ -81,14 +81,14 @@ def test_renumber_reassigns_and_keeps_other_review_edits():
         json.dump(data, open(store_path, "w", encoding="utf-8"))
 
         # a normal run applies the review number and keeps the ghost entry
-        generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        generate_harness_docs(mock.sample_board(),
                               out_dir=td, stem="p", emit_wireviz=False)
         merged = _store_numbers(td)
         assert merged[W1_U] == "99" and merged["/GHOST"] == "7"
 
         # renumber: fresh endpoint-derived numbers, manual number and ghost
         # entry gone, the note survives
-        res = generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        res = generate_harness_docs(mock.sample_board(),
                                     out_dir=td, stem="p", emit_wireviz=False,
                                     scheme="srcdst", renumber=True)
         assert res.scheme == "srcdst"
@@ -102,7 +102,7 @@ def test_renumber_reassigns_and_keeps_other_review_edits():
         assert rows[W1_U]["notes"] == "twisted pair"
 
         # the next normal run keeps the renumbered result stable
-        generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+        generate_harness_docs(mock.sample_board(),
                               out_dir=td, stem="p", emit_wireviz=False)
         assert _store_numbers(td) == fresh
         assert first != fresh
