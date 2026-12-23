@@ -14,7 +14,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import tests.mock_pcbnew as mock  # noqa: E402
+import tests.mock_board as mock  # noqa: E402
 from harness.ingest import KicadBoardSource  # noqa: E402
 from harness.specs import SpecStore  # noqa: E402
 from harness.engine import build_harness  # noqa: E402
@@ -23,8 +23,7 @@ from harness.emit.wireviz_yaml import build_wireviz  # noqa: E402
 
 
 def _harness():
-    conn = KicadBoardSource.from_board(mock.sample_board(),
-                                       pcbnew_module=mock).load()
+    conn = KicadBoardSource(mock.sample_board()).load()
     specs = SpecStore(classes={
         "14AWG_BN": {"cable": "W1", "gauge": "14 AWG", "color": "BN"},
         "14AWG_BK": {"cable": "W1", "gauge": "14 AWG", "color": "BK"},

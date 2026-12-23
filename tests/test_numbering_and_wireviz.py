@@ -2,14 +2,14 @@ import sys, os, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness.yamlio import import_yaml
 yaml = import_yaml()
-import tests.mock_pcbnew as mock
+import tests.mock_board as mock
 from harness.ingest import KicadBoardSource
 from harness.specs import SpecStore
 from harness.engine import build_harness
 from harness.numbering import GlobalSequence, PerCable, Equipotential, SourceDestination
 from harness.emit.wireviz_yaml import build_wireviz
 
-conn = KicadBoardSource.from_board(mock.sample_board(), pcbnew_module=mock).load()
+conn = KicadBoardSource(mock.sample_board()).load()
 specs = SpecStore(classes={
     "14AWG_BN": {"cable": "W1", "gauge": "14 AWG", "color": "BN"},
     "14AWG_BK": {"cable": "W1", "gauge": "14 AWG", "color": "BK"},

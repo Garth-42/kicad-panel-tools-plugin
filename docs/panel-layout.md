@@ -1,7 +1,7 @@
-# Drawing the panel: making pcbnew look like a wiring diagram
+# Drawing the panel: making the PCB editor look like a wiring diagram
 
 The board *is* your wiring diagram — a 1:1 physical plan of the panel. Out of
-the box pcbnew looks like a PCB editor, though: hairline tracks, pad dots, no
+the box the PCB editor looks like a PCB editor, though: hairline tracks, pad dots, no
 device drawings. This page is the recipe for making it read like an actual
 panel drawing, and for getting a finished diagram out.
 
@@ -30,7 +30,7 @@ colors to "All"** (tracks render in their class color), and turn the
 
 Panel gear rarely has KiCad footprints. The plugin ships a footprint wizard
 that generates them from a few numbers: open the **Footprint Editor** →
-**New Footprint Using Wizard** → **Panel device**, and enter body width ×
+**File → Create Footprint…** → **Panel device**, and enter body width ×
 height plus the terminal rows. Labels are free text, so `L1,L2,L3,A1` on top
 and `T1,T2,T3,A2` below gives you a finished contactor footprint — body
 outline on F.Fab + silk, named terminals at the real pitch.

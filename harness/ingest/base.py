@@ -1,8 +1,10 @@
 """The swap point. Any connectivity source implements load() -> Connectivity.
 
-Today: KicadNetlistSource (file/export based, works on KiCad 9/10).
-Later: KicadIpcSource (live, interactive) once the schematic IPC API exists.
-The engine depends only on this interface, so adding the IPC source later is a
+  * KicadNetlistSource   -- an exported netlist file; needs no running KiCad
+  * KicadSchematicSource -- the schematic open in KiCad 11, over the IPC API
+  * KicadBoardSource     -- the board open in KiCad 11, over the IPC API
+
+The engine depends only on this interface, so a new source (e.g. FreeCAD) is a
 drop-in with zero changes above this layer.
 """
 from __future__ import annotations

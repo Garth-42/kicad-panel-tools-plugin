@@ -54,13 +54,12 @@ def commit_overrides(session_overrides: dict, final_rows) -> dict:
     return out
 
 
-def run_wire_numbers_dialog(board, pcbnew_module, specs_path=None):
+def run_wire_numbers_dialog(board, specs_path=None):
     """Modal editor; returns the applied Result, or None when cancelled."""
     import wx
     import wx.grid as gridlib
 
-    res, columns, rows = preview_wire_numbers(board, pcbnew_module=pcbnew_module,
-                                              specs_path=specs_path)
+    res, columns, rows = preview_wire_numbers(board, specs_path=specs_path)
     editable = [c for c in columns
                 if c in EDITABLE_COLUMNS or c not in GENERATED_COLUMNS]
     state = {"rows": rows, "overrides": {}, "renumbered": False, "result": None}
@@ -131,7 +130,7 @@ def run_wire_numbers_dialog(board, pcbnew_module, specs_path=None):
         grid.SaveEditControlValue()
         harvest_edits()
         r, _cols, new_rows = preview_wire_numbers(
-            board, pcbnew_module=pcbnew_module, specs_path=specs_path,
+            board, specs_path=specs_path,
             scheme=scheme_choice.GetStringSelection(), renumber=True,
             overrides=state["overrides"])
         state["rows"] = new_rows
@@ -144,7 +143,7 @@ def run_wire_numbers_dialog(board, pcbnew_module, specs_path=None):
         harvest_edits()
         final_rows = read_grid()
         state["result"] = apply_wire_names_to_board(
-            board, pcbnew_module=pcbnew_module, specs_path=specs_path,
+            board, specs_path=specs_path,
             scheme=scheme_choice.GetStringSelection(),
             renumber=state["renumbered"],
             overrides=commit_overrides(state["overrides"], final_rows))

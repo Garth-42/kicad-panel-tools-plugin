@@ -1,6 +1,11 @@
-# No required third-party packages: a pure-Python PyYAML is vendored under
-# harness/_vendor/ as a fallback. Installing the real thing is still
-# preferred where you can (newer, C-accelerated):
+# KiCad 11 installs these into the plugin's own Python environment.
+#
+# KiCad's API library. The released kicad-python (0.9.3) can't read schematics
+# yet, so this pins KiCad's official nightly of the 0.10 development version,
+# built from kicad-python commit 53004261d547dd33c7f7a2f2ff3b92254d594ba8.
+# Replace it with kicad-python>=0.10 once that is released.
+kicad-python-nightly==0.10.0.dev2026122322080000000385
+# Dialogs. On Linux a distribution package (python3-wxgtk4.0) also satisfies it.
+wxPython>=4.2
+# Optional: a pure-Python copy is vendored under harness/_vendor/ as fallback.
 PyYAML>=6.0
-# Optional, for the future in-editor adapter (KiCad 11+ schematic API):
-# kicad-python

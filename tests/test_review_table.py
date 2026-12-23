@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import tests.mock_pcbnew as mock  # noqa: E402
+import tests.mock_board as mock  # noqa: E402
 from kicad_plugin.core import generate_harness_docs  # noqa: E402
 from harness.review import load_review  # noqa: E402
 
@@ -19,7 +19,7 @@ def _rows(path):
 def test_plugin_writes_and_reloads_review_table():
     with tempfile.TemporaryDirectory() as td:
         board = mock.sample_board()
-        r1 = generate_harness_docs(board, pcbnew_module=mock, out_dir=td,
+        r1 = generate_harness_docs(board, out_dir=td,
                                    stem="p", emit_wireviz=False)
         review = os.path.join(td, "p_wire_review.csv")
         assert review in r1.outputs and os.path.exists(review)
@@ -32,7 +32,7 @@ def test_plugin_writes_and_reloads_review_table():
             wr = csv.DictWriter(fh, fieldnames=rows[0].keys())
             wr.writeheader(); wr.writerows(rows)
 
-        r2 = generate_harness_docs(board, pcbnew_module=mock, out_dir=td,
+        r2 = generate_harness_docs(board, out_dir=td,
                                    stem="p", emit_wireviz=False)
         csv_text = open(os.path.join(td, "p_wirelist.csv"), encoding="utf-8").read()
         assert "FIELD-201" in csv_text

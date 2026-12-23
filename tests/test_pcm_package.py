@@ -1,115 +1,60 @@
-"""The PCM zip must load the way pcbnew actually loads installed packages.
+"""The PCM zip must be a valid KiCad 11 API plugin.
 
-PCM extracts the zip's plugins/ tree into 3rdparty/plugins/<identifier>/ and
-pcbnew imports that directory as ONE package -- but only if it carries a
-top-level __init__.py. KiCad's PCM guidance also says the plugin itself must be
-placed directly inside plugins/, not in a second-level subdirectory. Emulate the
-loader, import the generated package, and assert the action plugin registers.
+PCM extracts plugins/ into 3rdparty/plugins/<identifier>/; KiCad then scans it
+for a plugin.json, installs requirements.txt and runs each action's entrypoint
+as a separate script. Unpack the zip the same way and check that everything
+plugin.json points at is there and starts from the package, not the repo.
 """
-import importlib.util
+import json
 import os
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
-import types
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-class _ActionPlugin:
-    registered = []
-
-    def register(self):
-        self.defaults()
-        self.__class__.registered.append(self)
-
-
-class _FakeWxApp:
-    @staticmethod
-    def GetInstance():
-        return object()
-
-
 def main():
     subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_pcm.py")],
                    check=True, stdout=subprocess.DEVNULL)
-    out = os.path.join(ROOT, "dist", "harness_docs_pcm.zip")
+    with tempfile.TemporaryDirectory(prefix="pcm_pkg_") as tmp:
+        with zipfile.ZipFile(os.path.join(ROOT, "dist", "harness_docs_pcm.zip")) as z:
+            z.extractall(tmp)
+        meta = json.load(open(os.path.join(tmp, "metadata.json"), encoding="utf-8"))
+        version = meta["versions"][0]
+        assert version["runtime"] == "ipc", "without it PCM assumes a pcbnew plugin"
+        assert version["kicad_version"] == "11.0"
+        pyproject = open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8").read()
+        assert f'version = "{version["version"]}"' in pyproject, "versions out of step"
 
-    names = zipfile.ZipFile(out).namelist()
-    assert "metadata.json" in names, "metadata.json must sit at the archive root"
-    assert "plugins/__init__.py" in names, \
-        "plugins/ needs a top-level __init__.py or pcbnew never imports the package"
-    assert "plugins/core.py" in names, "action support must be directly in plugins/"
-    assert "plugins/panel_device_wizard.py" in names, "wizard must be directly in plugins/"
-    assert "plugins/review_dialog.py" in names, "native review editor must be bundled"
-    assert "plugins/wire_numbers_dialog.py" in names, \
-        "interactive wire-numbers dialog must be bundled"
-    assert "plugins/icon.xpm" in names, "toolbar icon must be bundled next to the action plugin"
-    assert not any(n.startswith("plugins/kicad_plugin/") for n in names), \
-        "PCM action plugin must not be hidden inside a second-level plugin directory"
+        plug = os.path.join(tmp, "plugins")
+        manifest = json.load(open(os.path.join(plug, "plugin.json"), encoding="utf-8"))
+        assert manifest["identifier"] == meta["identifier"]
+        actions = {a["identifier"]: a for a in manifest["actions"]}
+        assert set(actions) == {"harness-docs", "wire-numbers", "panel-device-wizard"}
+        for ident, action in actions.items():
+            for path in [action["entrypoint"], *action.get("icons-light", [])]:
+                assert os.path.isfile(os.path.join(plug, path)), path
+            assert "args" not in action, "KiCad 11.0.0-rc1 puts args before the script"
+            if ident != "panel-device-wizard":
+                assert action["show-button"] and action["scopes"] == ["pcb"]
+                assert action["icons-light"], "a toolbar button needs an icon"
 
-    tmp = tempfile.mkdtemp(prefix="pcm_pkg_")
-    old_pcbnew = sys.modules.get("pcbnew")
-    old_wx = sys.modules.get("wx")
-    try:
-        # Install like PCM: plugins/* -> 3rdparty/plugins/<identifier>/*.
-        # Keep the dashes: pcbnew's loader must cope with non-identifier chars.
-        pkg_dir = os.path.join(tmp, "com_github_garth-42_kicad-panel-tools-plugin")
-        with zipfile.ZipFile(out) as z:
-            for n in z.namelist():
-                if n.startswith("plugins/") and not n.endswith("/"):
-                    dest = os.path.join(pkg_dir, os.path.relpath(n, "plugins"))
-                    os.makedirs(os.path.dirname(dest), exist_ok=True)
-                    with z.open(n) as src, open(dest, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
+        # an exact pin: nightlies change the API without notice
+        reqs = open(os.path.join(plug, "requirements.txt"), encoding="utf-8").read()
+        assert re.search(r"^kicad-python(-nightly)?[=>]=\S+$", reqs, re.M), reqs
 
-        # Import like kicadplugins.i: the directory as one package, by path.
-        # Shadowing matters: the extracted copies must win over the repo tree.
-        for m in [m for m in sys.modules if m.split(".")[0] in
-                  ("kicad_plugin", "harness") or m.startswith("com_github_pcm_test")]:
-            del sys.modules[m]
-        _ActionPlugin.registered.clear()
-        sys.modules["pcbnew"] = types.SimpleNamespace(ActionPlugin=_ActionPlugin)
-        sys.modules["wx"] = types.SimpleNamespace(App=_FakeWxApp)
-        spec = importlib.util.spec_from_file_location(
-            "com_github_pcm_test", os.path.join(pkg_dir, "__init__.py"),
-            submodule_search_locations=[pkg_dir])
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = mod
-        spec.loader.exec_module(mod)
+        # packages resolve from the unpacked folder, from any working directory
+        out = subprocess.run(
+            [sys.executable, "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]);"
+             "import kicad_plugin.core, harness; print(harness.__file__)", plug],
+            cwd=tmp, check=True, capture_output=True, text=True).stdout.strip()
+        assert os.path.realpath(out).startswith(os.path.realpath(plug)), out
 
-        assert hasattr(mod, "HarnessDocsPlugin")
-        assert hasattr(mod, "WireNamesPlugin")
-        assert len(_ActionPlugin.registered) == 2
-        plugin = _ActionPlugin.registered[0]
-        wire_plugin = _ActionPlugin.registered[1]
-        assert plugin.name == "Generate harness docs"
-        assert plugin.show_toolbar_button is True
-        assert plugin.icon_file_name.endswith("icon.xpm")
-        assert os.path.exists(plugin.icon_file_name)
-        assert wire_plugin.name == "Generate wire numbers"
-        assert wire_plugin.show_toolbar_button is True
-        assert wire_plugin.icon_file_name.endswith("icon.xpm")
-        assert os.path.exists(wire_plugin.icon_file_name)
-        assert "com_github_pcm_test.panel_device_wizard" in sys.modules, \
-            "wizard module must be imported so it can self-register"
-        h = sys.modules.get("harness")
-        assert h is not None and os.path.realpath(h.__file__).startswith(
-            os.path.realpath(pkg_dir)), "harness must resolve from the package"
-    finally:
-        if old_pcbnew is None:
-            sys.modules.pop("pcbnew", None)
-        else:
-            sys.modules["pcbnew"] = old_pcbnew
-        if old_wx is None:
-            sys.modules.pop("wx", None)
-        else:
-            sys.modules["wx"] = old_wx
-        shutil.rmtree(tmp, ignore_errors=True)
-
-    print("OK pcm package loads and registers from the top-level plugins directory")
+    print("OK pcm package is a complete KiCad 11 API plugin")
 
 
 if __name__ == "__main__":

@@ -24,13 +24,13 @@ You encode harness information using things KiCad already has:
 
 A small `harness_specs.yaml` next to your board maps those names to real wire
 data (gauge, colors, shielding, numbering scheme). One click in the PCB editor
-— **Tools → External Plugins → Generate harness docs** — writes the CSV and
+— the **Generate harness docs** toolbar button — writes the CSV and
 WireViz YAML next to your board.
 
 ## Guide
 
-1. **[Installation](installation.md)** — via KiCad's Plugin and Content
-   Manager, or manual copy; plus the CLI.
+1. **[Installation](installation.md)** — via KiCad 11's Plugin and Content
+   Manager, or a clone of the repo; plus the CLI.
 2. **[Setting up your KiCad project](kicad-setup.md)** — how to name net
    classes, label cables, and place connectors so the exporter understands
    your design.
@@ -44,7 +44,7 @@ WireViz YAML next to your board.
 
 ## Two ways to run
 
-- **Board route** (pcbnew Action Plugin) — the richest output, and the only
+- **Board route** (KiCad 11 plugin) — the richest output, and the only
   route that yields real **cut lengths** (measured from your routed tracks).
-- **Netlist route** (CLI) — works from a schematic netlist export alone, no
+- **Netlist route** (CLI) — works from the schematic alone, no
   footprints needed; everything except length.

@@ -1,6 +1,6 @@
 """Emit a panel wiring diagram (SVG) from board geometry + the harness.
 
-pcbnew's plotters draw layers, not nets — so a plotted board always looks like
+KiCad's plotters draw layers, not nets — so a plotted board always looks like
 a PCB. This emitter draws what an electrician expects instead: device outlines
 with labeled terminals, wires as thick lines in their actual insulation color,
 a wire-number flag on every run, and a title block. Everything is stdlib —

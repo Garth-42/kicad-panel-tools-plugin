@@ -1,13 +1,14 @@
-"""Standalone / headless runner, so you can test without clicking in the GUI:
+"""Headless runner: the 'Generate harness docs' action without the KiCad window.
 
-    <kicad-python> -m kicad_plugin path/to/board.kicad_pcb
+    python -m kicad_plugin path/to/board.kicad_pcb
 
-Use KiCad's bundled Python (the one that can `import pcbnew`). Run from the repo
-root so `kicad_plugin` and `harness` are both importable.
+Run from the repo root, with the packages in requirements.txt installed and
+KiCad 11's `kicad-cli` on the machine (it is started in the background).
 """
 import argparse
 import sys
 
+from harness.ingest.kicad_ipc import open_board
 from harness.numbering import SCHEMES
 
 from .core import generate_harness_docs
@@ -25,10 +26,9 @@ def main(argv=None):
                    help="discard persisted wire numbers (store + review wire_no"
                         " column) and reassign everything with the chosen scheme")
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
-    import pcbnew
-    board = pcbnew.LoadBoard(args.board)
-    res = generate_harness_docs(board, pcbnew_module=pcbnew,
-                                scheme=args.numbering, renumber=args.renumber)
+    with open_board(args.board) as board:
+        res = generate_harness_docs(board, scheme=args.numbering,
+                                    renumber=args.renumber)
     print(f"{res.wire_count} wires -> {', '.join(res.outputs)}")
     for w in res.warnings:
         print("warning:", w)

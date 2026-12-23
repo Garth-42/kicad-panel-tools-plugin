@@ -1,6 +1,6 @@
 import sys, os, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import tests.mock_pcbnew as mock
+import tests.mock_board as mock
 from kicad_plugin.core import generate_harness_docs
 
 work = tempfile.mkdtemp()
@@ -12,7 +12,7 @@ open(specs, "w").write(
     "  \"14AWG_BK\": { cable: W1, gauge: \"14 AWG\", color: BK }\n"
     "  \"18AWG_BU\": { cable: W2, gauge: \"18 AWG\", color: BU }\n")
 
-res = generate_harness_docs(mock.sample_board(), pcbnew_module=mock,
+res = generate_harness_docs(mock.sample_board(),
                             specs_path=specs, out_dir=work, stem="demo")
 
 print("wires:", res.wire_count)

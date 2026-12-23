@@ -10,7 +10,7 @@ Also in the box: a KiCad **project template** for 1:1 panel layouts (net
 classes as wire types, colored/width-scaled tracks), the **Panel device**
 footprint wizard + starter library for fast 2D device footprints, persistent
 wire numbers, and a **PCM package** (`scripts/build_pcm.py`) for one-click
-install. No third-party Python packages required (YAML reader bundled).
+install. Needs **KiCad 11** (tested on 11.0.0-rc1).
 
 ## Docs
 
@@ -26,26 +26,26 @@ Developer docs:
   Start here (also the Claude Code context file).
 - **`docs/SPEC_SCHEMA.md`** — full `harness_specs.yaml` reference.
 - **`docs/FREECAD_ROADMAP.md`** — the planned 3D / cut-length / formboard expansion.
-- **`kicad_plugin/README.md`** — installing and using the pcbnew plugin.
+- **`kicad_plugin/README.md`** — how the KiCad plugin is put together.
 
 ## Two ways to run
 
-**Board route** (pcbnew Action Plugin) — needs footprints; the only route that yields real
-cut lengths. Copy `kicad_plugin/` and `harness/` into your KiCad plugin directory
-(Tools → External Plugins → Open Plugin Directory), Refresh, then
-Tools → External Plugins → **Generate harness docs**. Outputs land next to the board.
+**Board route** (KiCad 11 plugin) — needs footprints; the only route that yields real
+cut lengths. [Install it](docs/installation.md), then use the **Generate harness docs**
+and **Generate wire numbers** buttons in the PCB editor. Outputs land next to the board.
 
-**Netlist route** (CLI) — no footprints needed; everything except length:
-
-```
-kicad-cli sch export netlist --format kicadxml -o design.net.xml design.kicad_sch
-python -m harness design.net.xml --specs harness_specs.yaml --numbering group --wireviz out.yaml
-```
-
-Headless board run (KiCad's Python, from the repo root):
+**Schematic route** (CLI) — no footprints needed; everything except length:
 
 ```
-<kicad-python> -m kicad_plugin path/to/board.kicad_pcb
+python -m harness design.kicad_sch --specs harness_specs.yaml --numbering group --wireviz out.yaml
+```
+
+It also accepts an exported netlist XML, which needs no KiCad 11 and no packages.
+
+Board run without the KiCad window (from the repo root):
+
+```
+python -m kicad_plugin path/to/board.kicad_pcb
 ```
 
 Both routes keep wire numbers stable across re-exports via `wire_numbers.json`
@@ -55,10 +55,11 @@ Both routes keep wire numbers stable across re-exports via `wire_numbers.json`
 ## Install
 
 ```
-pip install -r requirements.txt        # just PyYAML
+pip install -r requirements.txt        # KiCad API library, wxPython, PyYAML
 ```
-(The CSV path works without PyYAML; WireViz + spec-file loading need it. KiCad's bundled
-Python often lacks it — YAML imports are lazy so the CSV still runs.)
+Only needed outside KiCad: the plugin's packages are installed by KiCad itself. The
+API library is pinned to a nightly build for now, because the released version can't read
+schematics yet; `requirements.txt` says when to change that.
 
 ## Tests
 
@@ -68,6 +69,6 @@ for t in tests/test_*.py; do python3 "$t"; done
 
 ## Quick mental model
 
-`ingest/ (KiCad) -> engine (Connectivity + harness_specs.yaml) -> emit (CSV / WireViz)`.
+`ingest/ (KiCad 11 API or netlist) -> engine (Connectivity + harness_specs.yaml) -> emit (CSV / WireViz)`.
 Wire type comes from KiCad **net classes**; multi-conductor cables from **named group buses**
 (`W5{L1 L2 L3}` -> nets `W5.L1…`); cut length from **routed track length**. See `CLAUDE.md`.

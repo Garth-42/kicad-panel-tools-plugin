@@ -5,7 +5,7 @@
 With the plugin [installed](installation.md) and your board open, the intended
 loop is **number first, export second**:
 
-**1. Tools → External Plugins → Generate wire numbers**
+**1. Click the "Generate wire numbers" toolbar button**
 
 An interactive dialog opens *before anything is generated or written*: a
 numbering-scheme dropdown, a table of every wire with its proposed number, and
@@ -14,7 +14,8 @@ into `wire_no`/`notes` cells to override (typed numbers stay pinned through
 further Generate rounds; clear a cell to unpin it), and repeat until the
 numbers are right. Nothing touches the board or any file until you click
 **Apply & Finish**, which writes `wire_numbers.json` + the review CSV and
-renames the board nets to the approved numbers. **Cancel** discards the whole
+renames the board nets to the approved numbers (one Undo step in KiCad).
+Two nets are never given the same name; a clash is reported and skipped. **Cancel** discards the whole
 session.
 
 To see the applied numbers on the board itself, enable
@@ -24,7 +25,7 @@ pads** — every routed track and pad then shows its wire number on the canvas.
 numbers, so that net keeps its name; those numbers live in the table and the
 exports only.)
 
-**2. Tools → External Plugins → Generate harness docs**
+**2. Click the "Generate harness docs" toolbar button**
 
 A dialog reports the wire count, output paths, and any warnings. Next to your
 `.kicad_pcb` you get:
@@ -44,10 +45,14 @@ assigned by the spec file's `numbering:` scheme on the fly.
 ## From the command line (netlist route)
 
 ```
-kicad-cli sch export netlist --format kicadxml -o design.net.xml design.kicad_sch
-python -m harness design.net.xml --specs harness_specs.yaml \
+python -m harness design.kicad_sch --specs harness_specs.yaml \
     --csv design_wirelist.csv --wireviz design_harness.yaml
 ```
+
+This reads the schematic through a windowless KiCad 11. On a machine without
+KiCad 11, or without the packages in `requirements.txt`, pass an exported
+netlist instead: `kicad-cli sch export netlist --format kicadxml -o
+design.net.xml design.kicad_sch`, then `python -m harness design.net.xml …`.
 
 Useful flags: `--numbering global|cable|net|srcdst|group` (overrides the spec
 file's choice; without it the spec file's `numbering:` is used),
@@ -56,10 +61,11 @@ file's choice; without it the spec file's `numbering:` is used),
 rewrite an editable review CSV), `--no-persist` (don't read/write the JSON
 store), `--no-autonumber`.
 
-There's also a headless board run, using KiCad's own Python:
+There's also a board run without the KiCad window (needs KiCad 11 and
+`pip install -r requirements.txt`):
 
 ```
-<kicad-python> -m kicad_plugin path/to/board.kicad_pcb
+python -m kicad_plugin path/to/board.kicad_pcb
 ```
 
 ## The CSV
@@ -86,12 +92,12 @@ WM,,M-001,1.31 mm,,"16AWG_MOTOR,Default",J1,3,J2,3,Net-(J1-Pin_3),49.4
 
 The board plugin also writes `<board>_wire_review.csv`. The **Generate wire
 numbers** dialog edits the same table interactively, so the CSV is mostly for
-spreadsheet users and version control. In pcbnew, the export result dialog has
+spreadsheet users and version control. The export result dialog has
 **Open Review CSV** and **Open Folder** buttons.
 
 Typical loop:
 
-1. Run **Tools → External Plugins → Generate harness docs**.
+1. Click **Generate harness docs** in the PCB editor toolbar.
 2. Open `<board>_wire_review.csv`.
 3. Edit `wire_no` and `notes` as needed.
 4. Save the CSV.
@@ -151,7 +157,7 @@ The persistence above deliberately means that changing the numbering scheme
 does **nothing** by itself — existing numbers always win. The place to iterate
 on the rule is the **Generate wire numbers** dialog:
 
-1. Run **Tools → External Plugins → Generate wire numbers**.
+1. Click **Generate wire numbers** in the PCB editor toolbar.
 2. Pick a scheme from the **Numbering scheme** dropdown and click **Generate**;
    the table renumbers from scratch with that scheme. Repeat with other schemes
    until the numbers look right — nothing is written between rounds, and
