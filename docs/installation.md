@@ -49,6 +49,8 @@ KiCad:
   click it for the message.
 - On Linux distributions that wxPython has no ready-made package for, install
   your distribution's own (`python3-wxgtk4.0` on Debian and Ubuntu).
+- On Linux, if the message mentions `libSDL2`, install that library
+  (`libsdl2-2.0-0` on Debian and Ubuntu).
 
 ## The CLI (netlist route)
 

@@ -72,7 +72,7 @@ jobs:
         run: |
           sudo add-apt-repository -y ppa:kicad/kicad-11.0-releases
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends kicad graphviz python3-venv
+          sudo apt-get install -y --no-install-recommends kicad graphviz python3-venv libsdl2-2.0-0
           python3 -m venv /tmp/venv
           /tmp/venv/bin/pip install --only-binary :all: -r requirements.txt
       - name: Run tests (incl. KiCad integration)
